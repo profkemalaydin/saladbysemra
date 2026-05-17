@@ -4,6 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Salad Bowls by Semra — Columbus, OH</title>
+  <script>document.documentElement.classList.add('anim');</script>
   <style>
     /* ── Reset & Base ─────────────────────────────── */
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
@@ -348,6 +349,18 @@
       .nav-links { display: none; }
       .about-inner { grid-template-columns: 1fr; gap: 1.5rem; }
     }
+
+    /* ── Motion: reveal states & micro-interactions ─ */
+    @media (prefers-reduced-motion: no-preference) {
+      .anim .hero-badge, .anim .hero h1, .anim .hero p, .anim .hero-cta,
+      .anim .section-label, .anim .section-title, .anim .section-sub,
+      .anim .about-text h2, .anim .about-text p,
+      .anim .card, .anim .pillar, .anim .about-visual,
+      .anim .step, .anim .text-btn, .anim .venmo-btn { opacity: 0; }
+    }
+    .hero-emojis span { display: inline-block; will-change: transform; }
+    .card-emoji { transition: transform .25s cubic-bezier(.34,1.56,.64,1); }
+    .card:hover .card-emoji { transform: scale(1.18) rotate(-6deg); }
   </style>
 </head>
 <body>
@@ -372,7 +385,7 @@
     🥗 See the Menu
   </a>
   <p class="hero-sub">Order by text · Pay via Venmo · Same-day delivery</p>
-  <div class="hero-emojis">🥬 🍅 🥑 🫒 🥕 🧀 🌽</div>
+  <div class="hero-emojis"><span>🥬</span><span>🍅</span><span>🥑</span><span>🫒</span><span>🥕</span><span>🧀</span><span>🌽</span></div>
 </section>
 
 <!-- MENU -->
@@ -575,6 +588,63 @@
   </p>
   <p style="margin-top:1rem; font-size:.78rem; opacity:.5;">© 2025 Salad Bowls by Semra. Made with 💚 in Columbus.</p>
 </footer>
+
+<script type="module">
+  const html = document.documentElement;
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    html.classList.remove('anim');
+  } else {
+    try {
+      const { animate, stagger } = await Promise.race([
+        import('https://cdn.jsdelivr.net/npm/motion@latest/+esm'),
+        new Promise((_, reject) => setTimeout(() => reject(new Error('motion timeout')), 2500)),
+      ]);
+      const ease = [0.22, 1, 0.36, 1];
+      const rise = (y) => ({ opacity: [0, 1], y: [y, 0] });
+
+      // Hero — staggered entrance
+      animate('.hero-badge, .hero h1, .hero p, .hero-cta',
+        rise(22), { duration: 0.7, delay: stagger(0.12), ease });
+
+      // Ingredient emojis — endless gentle float
+      animate('.hero-emojis span', { y: [0, -9, 0] },
+        { duration: 3, repeat: Infinity, delay: stagger(0.18), ease: 'easeInOut' });
+
+      // "Most Popular" badge — soft pulse
+      animate('.badge-popular', { scale: [1, 1.06, 1] },
+        { duration: 2.2, repeat: Infinity, ease: 'easeInOut' });
+
+      // Scroll reveal — individual elements, once
+      const solo = new IntersectionObserver((entries) => {
+        entries.forEach((en) => {
+          if (!en.isIntersecting) return;
+          solo.unobserve(en.target);
+          animate(en.target, rise(26), { duration: 0.6, ease });
+        });
+      }, { threshold: 0.25 });
+      document.querySelectorAll(
+        '.section-label, .section-title, .section-sub, .about-text h2, .about-text p, .about-visual, .text-btn, .venmo-btn'
+      ).forEach((el) => solo.observe(el));
+
+      // Scroll reveal — staggered groups, once
+      const groupIO = new IntersectionObserver((entries) => {
+        entries.forEach((en) => {
+          if (!en.isIntersecting) return;
+          groupIO.unobserve(en.target);
+          const items = [...en.target.querySelectorAll(en.target.dataset.item)];
+          animate(items, rise(30), { duration: 0.55, delay: stagger(0.1), ease });
+        });
+      }, { threshold: 0.15 });
+      [['.cards', '.card'], ['.about-pillars', '.pillar'], ['.order-steps', '.step']]
+        .forEach(([container, item]) => {
+          const el = document.querySelector(container);
+          if (el) { el.dataset.item = item; groupIO.observe(el); }
+        });
+    } catch (e) {
+      html.classList.remove('anim'); // CDN failed/slow — reveal everything
+    }
+  }
+</script>
 
 </body>
 </html>
